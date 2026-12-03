@@ -14,6 +14,7 @@ Yasno (Ukraine outages) Prometheus Exporter. Reads the planned outage schedule f
 | --- | --- | --- |
 | `yasno_outage_state` | `group`, `state` | 1 for the current slot type (`Definite` = outage, `NotPlanned`, `Unknown`), 0 for the others |
 | `yasno_schedule_status` | `group`, `day`, `status` | 1 for the API status of today/tomorrow (`ScheduleApplies`, `WaitingForSchedule`, `EmergencyShutdowns`) |
+| `yasno_planned_outage_hour_ratio` | `group`, `day`, `hour` | Share (0 to 1) of each clock hour (Kyiv time, `00` to `23`) in a `Definite` outage; absent while the day has no schedule |
 | `yasno_next_change_timestamp_seconds` | `group` | Unix time of the next state change; absent when unknown |
 | `yasno_schedule_updated_timestamp_seconds` | `group` | Unix time of the last schedule update by Yasno |
 | `yasno_fetch_errors_total` | | Failed fetches or evaluations |

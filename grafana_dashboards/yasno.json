@@ -245,7 +245,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 15
+        "y": 24
       },
       "id": 4,
       "options": {
@@ -280,7 +280,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 24
+        "y": 33
       },
       "id": 5,
       "options": {
@@ -336,7 +336,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 24
+        "y": 33
       },
       "id": 6,
       "options": {
@@ -389,7 +389,7 @@
         "h": 6,
         "w": 24,
         "x": 0,
-        "y": 31
+        "y": 40
       },
       "id": 7,
       "targets": [
@@ -405,6 +405,104 @@
       ],
       "title": "Fetch errors (per 5m)",
       "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Share of each clock hour (Kyiv time) without power: red = whole hour, orange = part of the hour, green = power on. Columns are hours 00-23.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "mode": "basic",
+              "type": "color-background"
+            }
+          },
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "color": "green",
+                  "index": 0,
+                  "text": " "
+                },
+                "1": {
+                  "color": "red",
+                  "index": 1,
+                  "text": "\u26a1"
+                }
+              },
+              "type": "value"
+            },
+            {
+              "options": {
+                "from": 0.01,
+                "result": {
+                  "color": "orange",
+                  "index": 2,
+                  "text": "\u00bd"
+                },
+                "to": 0.99
+              },
+              "type": "range"
+            }
+          ],
+          "noValue": "-",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 15
+      },
+      "id": 8,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "yasno_planned_outage_hour_ratio{group=~\"$group\",day=\"$day\"}",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Planned outages ($day)",
+      "transformations": [
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "columnField": "hour",
+            "emptyValue": "null",
+            "rowField": "group",
+            "valueField": "Value"
+          }
+        }
+      ],
+      "type": "table"
     }
   ],
   "refresh": "1m",
@@ -439,6 +537,31 @@
         "refresh": 2,
         "sort": 3,
         "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "today",
+          "value": "today"
+        },
+        "includeAll": false,
+        "label": "Day",
+        "multi": false,
+        "name": "day",
+        "options": [
+          {
+            "selected": true,
+            "text": "today",
+            "value": "today"
+          },
+          {
+            "selected": false,
+            "text": "tomorrow",
+            "value": "tomorrow"
+          }
+        ],
+        "query": "today,tomorrow",
+        "type": "custom"
       }
     ]
   },

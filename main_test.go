@@ -58,3 +58,19 @@ func TestEvaluateAcrossMidnight(t *testing.T) {
 		t.Fatalf("got %s %v %v", state, next, err)
 	}
 }
+
+func TestHourlyOutage(t *testing.T) {
+	d := outageDay{Slots: []outageSlot{
+		{Start: 0, End: 90, Type: "Definite"},
+		{Start: 90, End: 420, Type: "NotPlanned"},
+		{Start: 420, End: 780, Type: "Definite"},
+		{Start: 930, End: 1440, Type: "Definite"},
+	}}
+	got := hourlyOutage(d)
+	want := map[int]float64{0: 1, 1: 0.5, 2: 0, 6: 0, 7: 1, 12: 1, 13: 0, 15: 0.5, 16: 1, 23: 1}
+	for h, w := range want {
+		if got[h] != w {
+			t.Errorf("hour %d: got %v want %v", h, got[h], w)
+		}
+	}
+}

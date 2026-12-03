@@ -41,6 +41,7 @@ type metrics struct {
 	scheduleStatus *prometheus.GaugeVec
 	nextChange     *prometheus.GaugeVec
 	updated        *prometheus.GaugeVec
+	hourly         *prometheus.GaugeVec
 	fetchErrors    prometheus.Counter
 }
 
@@ -61,6 +62,9 @@ func newMetrics(reg prometheus.Registerer) *metrics {
 			"Unix time of the next change of the outage state; absent when unknown", "group"),
 		updated: g("yasno_schedule_updated_timestamp_seconds",
 			"Unix time when Yasno last updated the group schedule", "group"),
+		hourly: g("yasno_planned_outage_hour_ratio",
+			"Share (0 to 1) of the clock hour (Kyiv time) covered by a Definite outage slot; absent while the day has no schedule",
+			"group", "day", "hour"),
 		fetchErrors: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "yasno_fetch_errors_total",
 			Help: "Number of failed schedule fetches or evaluations",
@@ -175,6 +179,27 @@ func evaluate(s groupSchedule, now time.Time) (state string, next time.Time, err
 	return stateUnknown, time.Time{}, nil
 }
 
+// hourlyOutage returns, for each hour of the day, the share of that hour that
+// is covered by Definite slots.
+func hourlyOutage(d outageDay) [24]float64 {
+	var out [24]float64
+	for _, sl := range d.Slots {
+		if sl.Type != stateDefinite {
+			continue
+		}
+		for h := range out {
+			lo, hi := max(sl.Start, h*60), min(sl.End, (h+1)*60)
+			if hi > lo {
+				out[h] += float64(hi-lo) / 60
+			}
+		}
+	}
+	for h := range out {
+		out[h] = min(out[h], 1)
+	}
+	return out
+}
+
 type collector struct {
 	client *http.Client
 	url    string
@@ -240,6 +265,13 @@ func (c *collector) collect(ctx context.Context, now time.Time) {
 				slog.Warn("unknown schedule status", "status", d.Status)
 			}
 			oneHot(c.m.scheduleStatus, d.Status, scheduleStatuses, group, day)
+			if len(d.Slots) == 0 {
+				c.m.hourly.DeletePartialMatch(prometheus.Labels{"group": group, "day": day})
+				continue
+			}
+			for h, ratio := range hourlyOutage(d) {
+				c.m.hourly.WithLabelValues(group, day, fmt.Sprintf("%02d", h)).Set(ratio)
+			}
 		}
 		if next.IsZero() {
 			c.m.nextChange.DeleteLabelValues(group)
@@ -265,6 +297,7 @@ func (m *metrics) forget(group string) {
 	m.scheduleStatus.DeletePartialMatch(match)
 	m.nextChange.DeletePartialMatch(match)
 	m.updated.DeletePartialMatch(match)
+	m.hourly.DeletePartialMatch(match)
 }
 
 func envOr(key, def string) string {

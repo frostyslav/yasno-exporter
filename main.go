@@ -24,8 +24,6 @@ import (
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "dev"
 
-const defaultGroups = "1.1,2.1,3.1,4.1,5.1,6.1"
-
 // Slot types and day statuses as returned by the Yasno API.
 const (
 	stateDefinite   = "Definite"
@@ -177,19 +175,12 @@ func evaluate(s groupSchedule, now time.Time) (state string, next time.Time, err
 	return stateUnknown, time.Time{}, nil
 }
 
-// groupLabel keeps the old label format: "1.1" -> "group_1", "1.2" -> "group_1_2".
-func groupLabel(key string) string {
-	if n, ok := strings.CutSuffix(key, ".1"); ok {
-		return "group_" + n
-	}
-	return "group_" + strings.ReplaceAll(key, ".", "_")
-}
-
 type collector struct {
 	client *http.Client
 	url    string
-	groups []string
+	groups []string // optional filter; empty means all groups in the response
 	m      *metrics
+	known  map[string]struct{}
 }
 
 func (c *collector) fetch(ctx context.Context) (map[string]groupSchedule, error) {
@@ -220,21 +211,29 @@ func (c *collector) collect(ctx context.Context, now time.Time) {
 		slog.Error("fetch failed", "error", err)
 		return
 	}
-	for _, key := range c.groups {
-		sched, ok := data[key]
+	keys := c.groups
+	if len(keys) == 0 {
+		keys = make([]string, 0, len(data))
+		for k := range data {
+			keys = append(keys, k)
+		}
+	}
+	seen := make(map[string]struct{}, len(keys))
+	for _, group := range keys {
+		sched, ok := data[group]
 		if !ok {
 			c.m.fetchErrors.Inc()
-			slog.Error("group not in response", "group", key)
+			slog.Error("group not in response", "group", group)
 			continue
 		}
 		state, next, err := evaluate(sched, now)
 		if err != nil {
 			c.m.fetchErrors.Inc()
-			slog.Error("evaluate failed", "group", key, "error", err)
+			slog.Error("evaluate failed", "group", group, "error", err)
 			continue
 		}
-		slog.Debug("group state", "group", key, "state", state, "next_change", next)
-		group := groupLabel(key)
+		slog.Debug("group state", "group", group, "state", state, "next_change", next)
+		seen[group] = struct{}{}
 		oneHot(c.m.state, state, outageStates, group)
 		for day, d := range map[string]outageDay{"today": sched.Today, "tomorrow": sched.Tomorrow} {
 			if d.Status != "" && !slices.Contains(scheduleStatuses, d.Status) {
@@ -251,6 +250,21 @@ func (c *collector) collect(ctx context.Context, now time.Time) {
 			c.m.updated.WithLabelValues(group).Set(float64(t.Unix()))
 		}
 	}
+	// Drop series of groups that Yasno no longer returns.
+	for group := range c.known {
+		if _, ok := seen[group]; !ok && len(c.groups) == 0 {
+			c.m.forget(group)
+		}
+	}
+	c.known = seen
+}
+
+func (m *metrics) forget(group string) {
+	match := prometheus.Labels{"group": group}
+	m.state.DeletePartialMatch(match)
+	m.scheduleStatus.DeletePartialMatch(match)
+	m.nextChange.DeletePartialMatch(match)
+	m.updated.DeletePartialMatch(match)
 }
 
 func envOr(key, def string) string {
@@ -297,7 +311,7 @@ func main() {
 	url := envOr("YASNO_API_URL", fmt.Sprintf(
 		"https://app.yasno.ua/api/blackout-service/public/shutdowns/regions/%s/dsos/%s/planned-outages", region, dso))
 	var groups []string
-	for _, g := range strings.Split(envOr("YASNO_GROUPS", defaultGroups), ",") {
+	for _, g := range strings.Split(os.Getenv("YASNO_GROUPS"), ",") {
 		if g = strings.TrimSpace(g); g != "" {
 			groups = append(groups, g)
 		}

@@ -417,14 +417,19 @@
       {
         "current": {
           "selected": true,
-          "text": "All",
-          "value": "$__all"
+          "text": [
+            "1.1"
+          ],
+          "value": [
+            "1.1"
+          ]
         },
         "datasource": {
           "type": "prometheus",
           "uid": "${DS_PROMETHEUS}"
         },
         "includeAll": true,
+        "label": "Group",
         "multi": true,
         "name": "group",
         "query": {

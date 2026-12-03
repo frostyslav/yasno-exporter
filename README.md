@@ -18,6 +18,8 @@ Yasno (Ukraine outages) Prometheus Exporter. Reads the planned outage schedule f
 | `yasno_schedule_updated_timestamp_seconds` | `group` | Unix time of the last schedule update by Yasno |
 | `yasno_fetch_errors_total` | | Failed fetches or evaluations |
 
+The `group` label uses the Yasno group name as is (for example `1.1`).
+
 ## Configuration (environment)
 | Variable | Default |
 | --- | --- |
@@ -25,7 +27,7 @@ Yasno (Ukraine outages) Prometheus Exporter. Reads the planned outage schedule f
 | `COLLECTING_INTERVAL` (seconds) | `300` |
 | `LOG_LEVEL` | `INFO` |
 | `YASNO_REGION_ID` / `YASNO_DSO_ID` | `25` / `902` |
-| `YASNO_GROUPS` | `1.1,2.1,3.1,4.1,5.1,6.1` (`1.1` is exported as `group_1`) |
+| `YASNO_GROUPS` | empty = every group returned by the API. Set a comma-separated list such as `1.1,2.1` to export only those |
 | `YASNO_API_URL` | built from region and DSO |
 
 Grafana dashboard: `grafana_dashboards/yasno.json`.

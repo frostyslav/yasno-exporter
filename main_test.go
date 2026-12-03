@@ -58,11 +58,3 @@ func TestEvaluateAcrossMidnight(t *testing.T) {
 		t.Fatalf("got %s %v %v", state, next, err)
 	}
 }
-
-func TestGroupLabel(t *testing.T) {
-	for in, want := range map[string]string{"1.1": "group_1", "12.1": "group_12", "3.2": "group_3_2"} {
-		if got := groupLabel(in); got != want {
-			t.Errorf("%s: got %s want %s", in, got, want)
-		}
-	}
-}
